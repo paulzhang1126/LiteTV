@@ -2,15 +2,15 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/vibe4free/LiteTV?label=Latest%20Release)](https://github.com/vibe4free/LiteTV/releases)
 ![Platform](https://img.shields.io/badge/Platform-Android%20TV%205.1%2B%20(API%2021%2B)-4CAF50)
-![Player](https://img.shields.io/badge/Player-Media3%201.4.1-orange)
-![APK](https://img.shields.io/badge/APK-~3.3%20MB%2FABI-lightgrey)
+![Player](https://img.shields.io/badge/Player-LibVLC%203.7.8-orange)
+![APK](https://img.shields.io/badge/APK-ABI%20split-lightgrey)
 ![minSdk](https://img.shields.io/badge/minSdk-21-blue)
 
 > GitHub 仓库：[github.com/vibe4free/LiteTV](https://github.com/vibe4free/LiteTV)
 
 一款为 Android TV 遥控器深度优化、并支持手机触屏的**通用 IPTV 直播播放器（空壳应用）**。自身不含任何直播源，配置你的 M3U 直播源地址后即可使用；支持 **EPG 电子节目单**、**回看（时移）**、**频道分组与收藏**、**本地 M3U 文件导入**、**内置 Web 远程配置服务器**。
 
-> 轻量设计：仅 Media3 (ExoPlayer) + HTTP，无 ijkplayer、无 P2P、无广告，按 ABI 拆分后约 3.3 MB / 个。
+> 播放核心：LibVLC Android 3.7.8；按 ABI 拆分发布，目标电视盒使用 `armeabi-v7a`。原生播放器库会使 APK 大于纯 Java/Kotlin 播放器版本。
 
 ---
 
@@ -45,14 +45,13 @@
 - **画面输出默认 SurfaceView**：视频走硬件视频层（含硬件去隔行/缩放），1080i 直播不再出现锯齿/模糊；部分设备异常时可在设置切回 TextureView
 - **一体化底部 HUD**：将频道信息、台标、单节目进度轴、固定慢于直播时间差与「回到直播」快捷键深度合并为 126dp 悬浮圆角框；进度条专心表达当前节目的进展，跨越节目边界自动平滑刷新
 - **台标图标支持与兼容**：HUD 首行展示频道 Logo（异步平滑加载），对无台标或失效链接自动折叠，不留白、不挤占排版
-- **缓冲策略**：1.5s 起播（换台快）+ 12s 缓冲余量 + 1.5s 抗抖动恢复阈值
-- **帧率匹配**：Android 11+ 上请求电视刷新率跟随片源，减少抖动
-- **解码方式可选**：自动 / 仅硬件 / 优先软件（个别频道硬解不支持时用软解兜底）
+- **网络缓冲基线**：LibVLC `network-caching=1500ms`；目标盒子的起播与抗抖动表现以实测为准
+- **解码方式可选**：LibVLC 自动 / 优先 MediaCodec 硬解 / 默认解码器列表（关闭硬件加速偏好）
 - **无缝频道切换**：重用播放器实例（`switchUrl`），切换不重建连接
 - **手动切换源**：一个频道有多个地址时，双击画面或按 **R** 键切到下一个源（与自动 failover 共用同一源列表）
 - **断流自动重连**：指数退避重试（1/2/4/8/15s），带播放状态提示与最终失败提示
 - **多源 Failover**：一个频道多个地址（M3U 多条地址行，或 TXT 的 `url1#url2`）逐个尝试，失败自动切换
-- **每频道自定义请求头**：支持 `http-user-agent`、`http-referrer`、`#EXTVLCOPT`、`url|User-Agent=...&Referer=...` 后缀
+- **每频道请求头**：LibVLC 接入支持 `User-Agent` 与 `Referer`；其他自定义 header 会在日志中提示不支持
 - **重启恢复**：自动续播上次观看的频道
 
 ### 🗂️ 频道管理
@@ -97,14 +96,14 @@
 ### 🌐 内置 Web 配置服务器（局域网远程配置）
 - Socket HTTP 服务器，零外部依赖，默认端口 **8899**
 - 浏览器打开 `http://电视IP:8899` 即可可视化配置
-- 与电视端设置面板**可配置项一致**：M3U 地址 / 本地文件（上传或移除）/ 合并同名频道 / EPG 地址 / EPG 来源优先级 / EPG 显示开关 / 回放标记开关 / 菜单透明度 / 画面输出方式 / 解码方式 / 视频直通
+- 与电视端设置面板**可配置项一致**：M3U 地址 / 本地文件（上传或移除）/ 合并同名频道 / EPG 地址 / EPG 来源优先级 / EPG 显示开关 / 回放标记开关 / 菜单透明度 / 画面输出方式 / 解码方式
   （本地文件只能上传或移除，不能浏览电视文件系统；Web 服务器端口不可在页面内修改）
 - REST 接口：`GET /config/get`、`POST /config/m3u-url`、`POST /config/epg-url`、`POST /config/epg-preference`、`POST /config/m3u-file-clear`、`POST /config/m3u-file-upload`（multipart 上传 M3U）、`POST /config/playback`、`POST /config/display`
 - 安全加固：跨站请求防护（Origin 校验）、请求体上限、超时、有界线程池
 
 ### ⚙️ 设置项
 - M3U 直播源地址、**本地 M3U 文件导入（U 盘 / 内部存储）**、EPG 地址、EPG 来源优先级（自动 / 优先 M3U 内置 / 仅用户配置）
-- **播放设置**（需重启应用生效）：画面输出（SurfaceView 推荐 / TextureView 兼容备用）、解码方式（自动 / 仅硬件 / 优先软件解码）、视频直通显示（实验）
+- **播放设置**（需重启应用生效）：画面输出（SurfaceView 推荐 / TextureView 兼容备用）、解码偏好（LibVLC 自动 / 优先硬件 / 默认解码器列表）
 - Web 服务器开关（端口固定 8899，设置页会显示本机访问地址）
 - EPG 显示开关、菜单与 HUD 背景透明度（半透明 / 半不透明 / 不透明）
 - 配置通过 Hawk（加密）持久化
@@ -179,7 +178,7 @@ adb install -r LiteTV-vX.Y.Z.apk
 本项目在开发与测试过程中受到以下开源项目的启发与帮助：
 
 - [**rtp2httpd**](https://github.com/stackia/rtp2httpd) — RTP 流转 HTTP 工具，项目的直播源思路与测试基础
-- [**ExoPlayer / AndroidX Media3**](https://github.com/androidx/media) — 强大的 Android 媒体播放器框架，本项目的播放核心（Media3 1.4.1，仍是支持 minSdk 21 的版本线）
+- **LibVLC Android 3.7.8** — LGPL-2.1 播放核心，按 ABI 为 APK 提供原生解复用、解码与输出能力；详见 `THIRD-PARTY-NOTICES.md`
 
 ---
 

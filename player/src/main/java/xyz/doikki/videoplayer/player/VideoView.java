@@ -13,8 +13,6 @@ import android.os.Parcelable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.Gravity;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -351,40 +349,10 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
     public void resume() {
         if (isInPlaybackState() && !mMediaPlayer.isPlaying()) {
             assert mRenderView != null;
-            View renderView = mRenderView.getView();
-            if (renderView instanceof SurfaceView) {
-                final SurfaceView surfaceView = (SurfaceView) renderView;
-                final SurfaceHolder holder = surfaceView.getHolder();
-                if (holder.getSurface() != null && holder.getSurface().isValid()) {
-                    mMediaPlayer.setDisplay(holder);
-                    resumePlay();
-                } else {
-                    holder.addCallback(new SurfaceHolder.Callback() {
-                        @Override
-                        public void surfaceCreated(SurfaceHolder holder) {
-                            addDisplay();
-                            if (mRenderView != null) {
-                                mRenderView.setScaleType(mCurrentScreenScaleType);
-                                mRenderView.setVideoSize(mVideoSize[0], mVideoSize[1]);
-                            }
-                            mMediaPlayer.setDisplay(holder);
-                            resumePlay();
-                            // 移除回调，避免重复调用
-                            holder.removeCallback(this);
-                        }
-
-                        @Override
-                        public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                        }
-
-                        @Override
-                        public void surfaceDestroyed(SurfaceHolder holder) {
-                        }
-                    });
-                }
-            } else {
-                resumePlay();
-            }
+            mRenderView.onResume();
+            // SurfaceRenderView rebinds both video and subtitle outputs; if Android is still
+            // recreating either surface, its lifecycle callback completes the attachment later.
+            resumePlay();
             if (mRenderView != null) {
                 // 强制请求布局（解决部分设备渲染问题）
                 mRenderView.getView().requestLayout();

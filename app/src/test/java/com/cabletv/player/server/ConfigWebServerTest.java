@@ -229,13 +229,12 @@ public class ConfigWebServerTest {
         assertEquals(AppConfig.RENDER_TEXTURE, AppConfig.getVideoRenderMode());
         assertEquals(xyz.doikki.videoplayer.player.VideoViewConfig.DECODE_SOFTWARE,
                 AppConfig.getVideoDecodeMode());
-        assertTrue(AppConfig.isTunnelingEnabled());
 
         String[] config = request("GET", "/config/get", null, null);
         assertTrue("the page must be able to read them back: " + config[1],
                 config[1].contains("\"video_render_mode\":\"texture\""));
         assertTrue(config[1].contains("\"video_decode_mode\":\"software\""));
-        assertTrue(config[1].contains("\"video_tunneling\":true"));
+        assertFalse(config[1].contains("video_tunneling"));
     }
 
     @Test

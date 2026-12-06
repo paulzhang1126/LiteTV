@@ -14,6 +14,10 @@ public interface IRenderView {
      */
     void attachToPlayer(@NonNull AbstractPlayer player);
 
+    /** Rebinds any live output surfaces after the host Activity resumes. */
+    default void onResume() {
+    }
+
     /**
      * 设置视频宽高
      * @param videoWidth 宽

@@ -133,6 +133,17 @@ public abstract class AbstractPlayer {
      */
     public abstract void setDisplay(SurfaceHolder holder);
 
+    /** Optional transparent surface used by players that render subtitles separately. */
+    public void setSubtitleDisplay(SurfaceHolder holder) {
+    }
+
+    /**
+     * Notifies the player when the video output window changes size.
+     * Players that manage their own output geometry can override this method.
+     */
+    public void setVideoWindowSize(int width, int height) {
+    }
+
     /**
      * 设置音量
      */

@@ -11,13 +11,14 @@ import xyz.doikki.videoplayer.render.SurfaceRenderViewFactory;
  */
 public class VideoViewConfig {
 
-    /** Let the platform pick the decoder, preferring hardware (see the ExoPlayer policy). */
+    /** Let LibVLC choose the decoder using its Android defaults. */
     public static final int DECODE_AUTO = 0;
-    /** Insist on a hardware decoder; a stream it cannot handle fails instead of turning soft. */
+    /** Prefer LibVLC's Android MediaCodec decoder before its general decoder list. */
     public static final int DECODE_HARDWARE = 1;
     /**
-     * Prefer a software decoder. Slow for HD/4K, but it is the way out when a device's hardware
-     * decoder is broken for a particular stream (many channels then "cannot play" at all).
+     * Disable the explicit hardware-decoder preference and let LibVLC choose from its available
+     * decoder list. This is a recovery option for hardware-decoder problems, not a strict software
+     * only guarantee in LibVLC 3.
      */
     public static final int DECODE_SOFTWARE = 2;
 
@@ -44,12 +45,6 @@ public class VideoViewConfig {
     /** One of {@link #DECODE_AUTO}, {@link #DECODE_HARDWARE}, {@link #DECODE_SOFTWARE}. */
     public final int mVideoDecodeMode;
 
-    /**
-     * Routes decoded frames straight to the display ("tunneling") when the device supports it.
-     * Off by default: tunneling has many device-specific quirks and must be validated per box.
-     */
-    public final boolean mTunnelingEnabled;
-
     public final boolean mAdaptCutout;
 
     private VideoViewConfig(Builder builder) {
@@ -73,7 +68,6 @@ public class VideoViewConfig {
             mRenderViewFactory = builder.mRenderViewFactory;
         }
         mVideoDecodeMode = builder.mVideoDecodeMode;
-        mTunnelingEnabled = builder.mTunnelingEnabled;
         mAdaptCutout = builder.mAdaptCutout;
     }
 
@@ -89,7 +83,6 @@ public class VideoViewConfig {
         private int mScreenScaleType;
         private RenderViewFactory mRenderViewFactory;
         private int mVideoDecodeMode = DECODE_AUTO;
-        private boolean mTunnelingEnabled = false;
         private boolean mAdaptCutout = true;
 
         /**
@@ -161,14 +154,6 @@ public class VideoViewConfig {
          */
         public Builder setVideoDecodeMode(int videoDecodeMode) {
             mVideoDecodeMode = videoDecodeMode;
-            return this;
-        }
-
-        /**
-         * Whether to let the decoder send frames straight to the display when supported.
-         */
-        public Builder setTunnelingEnabled(boolean tunnelingEnabled) {
-            mTunnelingEnabled = tunnelingEnabled;
             return this;
         }
 

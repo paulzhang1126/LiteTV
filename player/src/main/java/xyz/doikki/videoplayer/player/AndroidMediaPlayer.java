@@ -9,18 +9,20 @@ import android.os.Build;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 
+import java.util.HashMap;
 import java.util.Map;
 
-import xyz.doikki.videoplayer.exo.ExoMediaSourceHelper;
 import xyz.doikki.videoplayer.util.PlayerUtils;
 
 /**
- * 封装系统的MediaPlayer，不推荐，系统的MediaPlayer兼容性较差，建议使用IjkPlayer或者ExoPlayer
+ * System MediaPlayer fallback; LibVLC is LiteTV's configured IPTV playback engine.
  */
 public class AndroidMediaPlayer extends AbstractPlayer implements MediaPlayer.OnErrorListener,
         MediaPlayer.OnCompletionListener, MediaPlayer.OnInfoListener,
         MediaPlayer.OnBufferingUpdateListener, MediaPlayer.OnPreparedListener,
         MediaPlayer.OnVideoSizeChangedListener {
+
+    private static final String FORMAT_HEADER = "TVBox-Format";
 
     protected MediaPlayer mMediaPlayer;
     private int mBufferedPercent;
@@ -47,8 +49,9 @@ public class AndroidMediaPlayer extends AbstractPlayer implements MediaPlayer.On
     @Override
     public void setDataSource(String path, Map<String, String> headers) {
         try {
-            if (headers != null) headers.remove(ExoMediaSourceHelper.HEADER_FORMAT);
-            mMediaPlayer.setDataSource(mAppContext, Uri.parse(path), headers);
+            Map<String, String> requestHeaders = headers == null ? null : new HashMap<>(headers);
+            if (requestHeaders != null) requestHeaders.remove(FORMAT_HEADER);
+            mMediaPlayer.setDataSource(mAppContext, Uri.parse(path), requestHeaders);
         } catch (Exception e) {
             mPlayerEventListener.onError();
         }

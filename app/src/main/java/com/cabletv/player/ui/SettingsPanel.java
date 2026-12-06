@@ -93,7 +93,6 @@ public class SettingsPanel extends android.widget.FrameLayout implements UpdateM
     private RadioGroup mEpgPreferenceGroup;
     private RadioGroup mVideoRenderModeGroup;
     private RadioGroup mVideoDecodeModeGroup;
-    private ToggleSwitchView mVideoTunnelingToggle;
     private TextView mEpgM3uEmbeddedText;
     private TextView mM3uFilePathText;
     private TextView mM3uDropDirText;
@@ -143,7 +142,6 @@ public class SettingsPanel extends android.widget.FrameLayout implements UpdateM
         mEpgPreferenceGroup = findViewById(R.id.epg_preference_group);
         mVideoRenderModeGroup = findViewById(R.id.video_render_mode_group);
         mVideoDecodeModeGroup = findViewById(R.id.video_decode_mode_group);
-        mVideoTunnelingToggle = findViewById(R.id.video_tunneling_toggle);
         mEpgM3uEmbeddedText = findViewById(R.id.epg_m3u_embedded);
         mM3uFilePathText = findViewById(R.id.m3u_file_path_text);
         mM3uDropDirText = findViewById(R.id.m3u_drop_dir_text);
@@ -369,10 +367,6 @@ public class SettingsPanel extends android.widget.FrameLayout implements UpdateM
             AppConfig.setVideoDecodeMode(decodeModeOf(checkedId));
             Toast.makeText(getContext(), R.string.playback_settings_hint, Toast.LENGTH_LONG).show();
         });
-        mVideoTunnelingToggle.setOnCheckedChangeListener((button, isChecked) -> {
-            AppConfig.setTunnelingEnabled(isChecked);
-            Toast.makeText(getContext(), R.string.playback_settings_hint, Toast.LENGTH_LONG).show();
-        });
     }
 
     /** Reads the stored values into the panel; called again whenever the panel is shown. */
@@ -388,7 +382,6 @@ public class SettingsPanel extends android.widget.FrameLayout implements UpdateM
         mVideoRenderModeGroup.check(AppConfig.getVideoRenderMode() == AppConfig.RENDER_TEXTURE
                 ? R.id.video_render_texture : R.id.video_render_surface);
         mVideoDecodeModeGroup.check(decodeModeRadioId(AppConfig.getVideoDecodeMode()));
-        mVideoTunnelingToggle.setChecked(AppConfig.isTunnelingEnabled());
         mAppVersionText.setText(getContext().getString(R.string.app_version_format,
                 AppVersion.name(getContext()), AppVersion.code(getContext())));
         mUpdateAutoCheckToggle.setChecked(AppConfig.isUpdateAutoCheckEnabled());

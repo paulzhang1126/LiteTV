@@ -41,7 +41,6 @@ public class App extends Application {
                         ? TextureRenderViewFactory.create()
                         : SurfaceRenderViewFactory.create())
                 .setVideoDecodeMode(AppConfig.getVideoDecodeMode())
-                .setTunnelingEnabled(AppConfig.isTunnelingEnabled())
                 .build());
     }
 

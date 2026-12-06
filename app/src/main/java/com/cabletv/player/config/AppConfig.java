@@ -106,7 +106,6 @@ public class AppConfig {
     private static final String M3U_EPG_URLS_KEY = "app_m3u_epg_urls";
     private static final String VIDEO_RENDER_MODE_KEY = "app_video_render_mode";
     private static final String VIDEO_DECODE_MODE_KEY = "app_video_decode_mode";
-    private static final String VIDEO_TUNNELING_KEY = "app_video_tunneling";
     private static final String UPDATE_AUTO_CHECK_KEY = "app_update_auto_check";
     private static final String UPDATE_LAST_CHECK_KEY = "app_update_last_check_ms";
     private static final String UPDATE_LAST_ERROR_KEY = "app_update_last_error";
@@ -215,11 +214,7 @@ public class AppConfig {
         write(VIDEO_RENDER_MODE_KEY, mode == RENDER_TEXTURE ? RENDER_TEXTURE : RENDER_SURFACE);
     }
 
-    /**
-     * Which decoder the player should use; see {@link VideoViewConfig} for the meanings. Software
-     * decoding rescues channels whose hardware decoder is broken on a particular device, at the
-     * cost of smoothness. Needs an app restart.
-     */
+    /** The LibVLC decoder preference; takes effect after the app restarts. */
     public static int getVideoDecodeMode() {
         int mode = read(VIDEO_DECODE_MODE_KEY, VideoViewConfig.DECODE_AUTO);
         if (mode != VideoViewConfig.DECODE_HARDWARE && mode != VideoViewConfig.DECODE_SOFTWARE) {
@@ -230,20 +225,6 @@ public class AppConfig {
 
     public static void setVideoDecodeMode(int mode) {
         write(VIDEO_DECODE_MODE_KEY, mode);
-    }
-
-    /**
-     * Whether decoded frames may bypass the compositor and go straight to the display
-     * ("tunneling"). Off by default because it has device-specific quirks; on Amlogic-based TVs it
-     * is the path that lets the hardware video pipeline handle scaling, deinterlacing and refresh
-     * rate. Needs an app restart.
-     */
-    public static boolean isTunnelingEnabled() {
-        return read(VIDEO_TUNNELING_KEY, false);
-    }
-
-    public static void setTunnelingEnabled(boolean enabled) {
-        write(VIDEO_TUNNELING_KEY, enabled);
     }
 
     // Web Server

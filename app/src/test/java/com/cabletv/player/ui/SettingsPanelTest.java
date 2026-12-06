@@ -127,7 +127,6 @@ public class SettingsPanelTest {
         assertNotNull(mPanel.findViewById(R.id.sidebar_opacity_group));
         assertNotNull(mPanel.findViewById(R.id.video_render_mode_group));
         assertNotNull(mPanel.findViewById(R.id.video_decode_mode_group));
-        assertNotNull(mPanel.findViewById(R.id.video_tunneling_toggle));
         assertNotNull(mPanel.findViewById(R.id.update_auto_check_toggle));
         assertNotNull(mPanel.findViewById(R.id.check_update_btn));
     }

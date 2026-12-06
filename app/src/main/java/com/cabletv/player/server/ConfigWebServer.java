@@ -396,7 +396,6 @@ public class ConfigWebServer {
         config.addProperty("video_render_mode",
                 AppConfig.getVideoRenderMode() == AppConfig.RENDER_TEXTURE ? "texture" : "surface");
         config.addProperty("video_decode_mode", decodeModeName(AppConfig.getVideoDecodeMode()));
-        config.addProperty("video_tunneling", AppConfig.isTunnelingEnabled());
         // Update state, so the page can show what the television knows without polling it.
         config.addProperty("app_version_name", appContext == null ? "" : AppVersion.name(appContext));
         config.addProperty("app_version_code", appContext == null ? 0 : AppVersion.code(appContext));
@@ -531,8 +530,7 @@ public class ConfigWebServer {
             Map<String, String> params = parseFormData(body);
             String render = params.get("video_render_mode");
             String decode = params.get("video_decode_mode");
-            String tunneling = params.get("video_tunneling");
-            if (!isValidRenderMode(render) || !isValidDecodeMode(decode) || !isValidFlag(tunneling)) {
+            if (!isValidRenderMode(render) || !isValidDecodeMode(decode)) {
                 return jsonResult(false, "Invalid playback setting");
             }
             if (render != null) {
@@ -541,9 +539,6 @@ public class ConfigWebServer {
             }
             if (decode != null) {
                 AppConfig.setVideoDecodeMode(decodeModeOf(decode));
-            }
-            if (tunneling != null) {
-                AppConfig.setTunnelingEnabled("1".equals(tunneling));
             }
             return jsonResult(true, "Playback settings saved (restart the app to apply)");
         } catch (Exception e) {

@@ -26,7 +26,7 @@ import com.cabletv.player.epg.EpgManager;
 import com.cabletv.player.server.ConfigWebServer;
 import com.cabletv.player.util.CatchupUrlBuilder;
 import xyz.doikki.videoplayer.player.VideoView;
-import xyz.doikki.videoplayer.exo.ExoMediaPlayerFactory;
+import xyz.doikki.videoplayer.vlc.VlcMediaPlayerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -152,8 +152,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         mVideoView = findViewById(R.id.video_view);
-        // Configure VideoView to use ExoPlayer instead of default Android MediaPlayer
-        mVideoView.setPlayerFactory(new ExoMediaPlayerFactory());
+        mVideoView.setPlayerFactory(new VlcMediaPlayerFactory());
         mChannelRepository = new ChannelRepository(this);
         mNavigator = new ChannelNavigator();
         mEpgManager = new EpgManager(this);

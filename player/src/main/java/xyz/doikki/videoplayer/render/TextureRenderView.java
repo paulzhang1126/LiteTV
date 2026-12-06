@@ -34,14 +34,24 @@ public class TextureRenderView extends TextureView implements IRenderView, Textu
     @Override
     public void attachToPlayer(@NonNull AbstractPlayer player) {
         this.mMediaPlayer = player;
+        dispatchVideoWindowSize(getWidth(), getHeight());
+    }
+
+    @Override
+    public void onResume() {
+        if (mMediaPlayer != null && mSurface != null && mSurface.isValid()) {
+            mMediaPlayer.setSurface(mSurface);
+        }
     }
 
     @Override
     public void setVideoSize(int videoWidth, int videoHeight) {
-        if (videoWidth > 0 && videoHeight > 0) {
+        if (videoWidth <= 0 || videoHeight <= 0) {
+            mMeasureHelper.setVideoSize(0, 0);
+        } else {
             mMeasureHelper.setVideoSize(videoWidth, videoHeight);
-            requestLayout();
         }
+        requestLayout();
     }
 
     @Override
@@ -83,24 +93,34 @@ public class TextureRenderView extends TextureView implements IRenderView, Textu
 
     @Override
     public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
-        if (mSurfaceTexture != null) {
-            setSurfaceTexture(mSurfaceTexture);
-        } else {
+        if (mSurfaceTexture == null) {
             mSurfaceTexture = surfaceTexture;
             mSurface = new Surface(surfaceTexture);
-            if (mMediaPlayer != null) {
-                mMediaPlayer.setSurface(mSurface);
-            }
+        } else if (mSurfaceTexture != surfaceTexture) {
+            setSurfaceTexture(mSurfaceTexture);
         }
+        if (mMediaPlayer != null && mSurface != null) {
+            mMediaPlayer.setSurface(mSurface);
+        }
+        dispatchVideoWindowSize(width, height);
     }
 
     @Override
     public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
+        dispatchVideoWindowSize(width, height);
+    }
 
+    private void dispatchVideoWindowSize(int width, int height) {
+        if (mMediaPlayer != null && width > 0 && height > 0) {
+            mMediaPlayer.setVideoWindowSize(width, height);
+        }
     }
 
     @Override
     public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+        if (mMediaPlayer != null) {
+            mMediaPlayer.setSurface(null);
+        }
         return false;
     }
 

@@ -601,21 +601,10 @@
                 <div class="form-group">
                     <label for="videoDecodeMode">解码策略:</label>
                     <select id="videoDecodeMode" class="field">
-                        <option value="auto">自动 (优先硬件加速，失败平滑倒换软解)</option>
-                        <option value="hardware">仅硬件解码</option>
-                        <option value="software">优先软件解码 (针对特殊编码源)</option>
+                        <option value="auto">LibVLC 自动选择</option>
+                        <option value="hardware">优先硬件解码 (MediaCodec)</option>
+                        <option value="software">默认解码器列表 (关闭硬件偏好)</option>
                     </select>
-                </div>
-
-                <div class="toggle-row" onclick="toggleCheckbox('videoTunneling', event)">
-                    <div class="toggle-text">
-                        <span class="toggle-title">视频直通显示 (Tunneling)</span>
-                        <span class="info" style="margin:0; font-size:11px;">针对支持芯片降低音画同步抖动</span>
-                    </div>
-                    <label class="switch">
-                        <input type="checkbox" id="videoTunneling">
-                        <span class="slider"></span>
-                    </label>
                 </div>
 
                 <div class="form-group">
@@ -842,8 +831,7 @@
 
         function savePlayback() {
             const playback = 'video_render_mode=' + encodeURIComponent(document.getElementById('videoRenderMode').value)
-                + '&video_decode_mode=' + encodeURIComponent(document.getElementById('videoDecodeMode').value)
-                + '&video_tunneling=' + (document.getElementById('videoTunneling').checked ? '1' : '0');
+                + '&video_decode_mode=' + encodeURIComponent(document.getElementById('videoDecodeMode').value);
             const display = 'epg_display_enabled=' + encodeURIComponent(document.getElementById('epgDisplay').value)
                 + '&catchup_badge=' + encodeURIComponent(document.getElementById('catchupBadge').value)
                 + '&sidebar_opacity=' + encodeURIComponent(document.getElementById('sidebarOpacity').value);
@@ -957,7 +945,6 @@
                 document.getElementById('epgPreference').value = d.epg_preference || 'auto';
                 document.getElementById('videoRenderMode').value = d.video_render_mode || 'surface';
                 document.getElementById('videoDecodeMode').value = d.video_decode_mode || 'auto';
-                document.getElementById('videoTunneling').checked = !!d.video_tunneling;
                 document.getElementById('epgDisplay').value = d.epg_display_enabled === false ? '0' : '1';
                 document.getElementById('catchupBadge').value = d.catchup_badge === false ? '0' : '1';
                 document.getElementById('sidebarOpacity').value = String(d.sidebar_opacity == null ? 0 : d.sidebar_opacity);
