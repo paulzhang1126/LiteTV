@@ -551,4 +551,20 @@ erDiagram
 - `./gradlew :app:assembleRelease` 使用 R8 与资源压缩成功。
 - 由于本地没有配置 LiteTV 发布 keystore，当前 Release 构建由本机 Android debug keystore 签名。该包可用于本机安装验证，不作为正式分发签名包；最终发布需使用用户自己的发布密钥重建。
 - ARMv7 APK 已复制到源码根目录：`LiteTV-1.0.0-armeabi-v7a-release.apk`。仓库 `.gitignore` 忽略 `*.apk`，因此该本地交付包不进入 Git 提交。
-- 本次源码提交/tag/push 在 ARMv7 Release 构建通过后进行；包的 SHA-256 与签名信息由本次交付记录提供。
+- 本节记录 Release 构建结果；源码提交、tag 与远程推送状态以第 16 节为准。
+
+## 16. Release 首次启动崩溃修复（2026-12-06）
+
+### 16.1 根因证据
+
+- 在盒子上复现 Release 启动后，logcat 报 `FindClass(org/videolan/libvlc/interfaces/IMedia$Track) failed`，紧接着 `JNI_OnLoad` 返回 `JNI_ERR`，进程退出。
+- `libvlcjni` 的 `JNI_OnLoad` 源码在初始化时以固定二进制类名查找 `IMedia$Track` 等 LibVLC wrapper 类型；R8 的 `app/build/outputs/mapping/release/usage.txt` 明确列出 `IMedia$Track` 被裁剪。
+- LibVLC 3.7.8 AAR 未提供 consumer ProGuard rules，因此 Release minify 会删除 native 代码按名字引用的类。这是此次闪退的直接原因。
+
+### 16.2 修复与复核
+
+- `app/proguard-rules.pro` 对 `org.videolan.libvlc` Java wrapper 类、接口及成员增加 keep 规则，保留 JNI_OnLoad 的固定名称查找契约。
+- 重新构建 Release 后，`usage.txt` 不再裁剪 `IMedia$Track`，`mapping.txt` 保持原始二进制类名。
+- 已将修复后的 ARMv7 Release 包覆盖到源码根目录，并通过 `adb install -r` 安装到盒子；启动后进程保持存活，logcat 未再出现 `FindClass(...IMedia$Track) failed` 或 `JNI_ERR`。
+- 该修复包仍使用 Android debug keystore 签名；正式分发仍需使用 LiteTV 发布 keystore 重建。
+- 修复提交与 `v1.0.0-rc2` tag 已在本地创建。推送到 GitHub 因本机没有可用的 HTTPS/SSH 凭据而失败；远端未收到该分支和 tag。

@@ -53,9 +53,14 @@
 -keep class * implements xyz.doikki.videoplayer.player.PlayerFactory { *; }
 -keep class * implements xyz.doikki.videoplayer.render.RenderViewFactory { *; }
 
-# Media3 and Glide ship their own consumer rules in their AARs; only the
-# optional/absent integrations need silencing here.
--dontwarn androidx.media3.ext.**
+# LibVLC JNI_OnLoad resolves wrapper classes and members by fixed binary names
+# (for example IMedia$Track) before the application can start using the player.
+# The 3.7.8 AAR has no consumer ProGuard rules, so R8 otherwise removes classes
+# that are only referenced from native code and JNI_OnLoad fails at startup.
+-keep class org.videolan.libvlc.** { *; }
+-keep interface org.videolan.libvlc.** { *; }
+
+# Glide and OkHttp ship their own consumer rules; silence optional platform refs.
 -dontwarn okhttp3.**
 -dontwarn okio.**
 
