@@ -568,3 +568,10 @@ erDiagram
 - 已将修复后的 ARMv7 Release 包覆盖到源码根目录，并通过 `adb install -r` 安装到盒子；启动后进程保持存活，logcat 未再出现 `FindClass(...IMedia$Track) failed` 或 `JNI_ERR`。
 - 该修复包仍使用 Android debug keystore 签名；正式分发仍需使用 LiteTV 发布 keystore 重建。
 - 修复提交与 `v1.0.0-rc2` tag 已在本地创建。推送到 GitHub 因本机没有可用的 HTTPS/SSH 凭据而失败；远端未收到该分支和 tag。
+
+## 17. VLC fork 发行版本标识（2026-12-07）
+
+- 官方更新清单当前记录 `versionName=1.7.0`、`versionCode=13`；LiteTV 的 `UpdateManifest.isNewerThan()` 使用整数 versionCode 比较，而不按 versionName 排序。
+- VLC fork 的默认 `versionName` 设置为 `3.0.0-vlc`，`versionCode` 设置为 `30000`。该值高于当前官方版本 code，官方 1.7.0 不会被 LiteTV 判断为可用升级。
+- Release 命令行同样显式传入两个版本参数；已生成源码根目录 ARMv7 Release APK，并从 APK manifest 确认版本字段。
+- 后续 VLC fork 的任何自更新包都必须使用高于 30000 的 versionCode；versionName 仅用于显示，不能替代 code 隔离。
