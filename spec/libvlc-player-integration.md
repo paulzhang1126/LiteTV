@@ -214,24 +214,25 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     A[VideoView 创建渲染视图] --> B[attachToPlayer]
-    B --> C{Surface 已有效?}
-    C -- 是 --> D[设置 VLC video surface 与窗口尺寸并 attachViews]
-    C -- 否 --> E[等待 surfaceCreated / Texture available]
-    E --> D
-    D --> F[播放中]
+    B --> C{渲染模式}
+    C -- SurfaceView --> D[绑定视频和字幕视图并 attachViews]
+    D --> P[LibVLC 等待两个 Surface 就绪]
+    C -- TextureView --> E[等待 SurfaceTexture 并绑定单个 Surface]
+    E --> F[播放中]
+    P --> F
     F --> G{surfaceDestroyed / Texture destroyed?}
     G -- 是 --> H[detachViews，清除失效 surface]
     H --> I[播放器实例保留，等待新 Surface]
-    I --> D
+    I --> C
     F --> J[Activity onPause]
     J --> K[暂停播放并放弃音频焦点]
     K --> L[Activity onResume / VideoView.resume]
-    L --> M[若 Surface 有效则恢复播放]
+    L --> M[恢复绑定并发起播放，LibVLC 等待视图就绪]
     F --> N[Activity onDestroy / VideoView.release]
     N --> O[解绑事件、detachViews、释放 Media/MediaPlayer/LibVLC]
 ```
 
-分析：`SurfaceRenderView` 在视图销毁时主动 `setDisplay(null)`，`TextureRenderView` 通过 Surface 生命周期提供 Surface。LibVLC API 标注 Vout 操作在主线程执行；适配器需确保 Surface 操作和生命周期调用走主线程，并使 `release()` 幂等。释放顺序为解除 listener、detach Vout、释放当前 Media 引用、MediaPlayer、LibVLC，避免 JNI 回调访问已销毁对象。
+分析：在 SurfaceView 模式下，LibVLC 通过视图自身的 holder 回调管理两个 Surface 的就绪和销毁；任一 Surface 重建时，`SurfaceRenderView` 请求重新绑定，但不重复绑定仍处于 attached 状态的输出。系统播放器仍通过 `setDisplay(holder)` 管理单个视频层，TextureView 仍通过 SurfaceTexture 生命周期提供单个 Surface。Vout 的设置和回调都在主线程执行；释放时解除监听、detach Vout、释放 MediaPlayer 和 LibVLC，避免 JNI 回调访问已销毁对象。
 
 ## 4. 核心模型设计与 ER 关系
 
@@ -575,3 +576,12 @@ erDiagram
 - VLC fork 的默认 `versionName` 设置为 `3.0.0-vlc`，`versionCode` 设置为 `30000`。该值高于当前官方版本 code，官方 1.7.0 不会被 LiteTV 判断为可用升级。
 - Release 命令行同样显式传入两个版本参数；已生成源码根目录 ARMv7 Release APK，并从 APK manifest 确认版本字段。
 - 后续 VLC fork 的任何自更新包都必须使用高于 30000 的 versionCode；versionName 仅用于显示，不能替代 code 隔离。
+
+## 18. Android 6 小米电视的双 Surface 启动崩溃（3.0.1-vlc）
+
+- 设备：MiTV4-ANSM0，Android 6.0.1（API 23），armeabi-v7a。已有 M3U 配置时，冷启动自动播放可复现 3.0.0-vlc 的闪退。JNI 正常加载后，主线程在 `AWindow.attachViews() → SurfaceHelper.setSurface() → AWindow.onSurfaceCreated()` 抛出 `IllegalArgumentException: invalid state`，与第 16 节的 R8/JNI 故障无关。
+- LibVLC 3.7.8 的两个 raw Surface helper 都提前报告就绪。第一路注册时就把 `AWindow` 推到 READY；第二路注册又进入只允许 ATTACHED 状态的回调，因此抛异常。
+- LiteTV 向 LibVLC 一起交付视频和透明字幕 `SurfaceView`：先调用 `setVideoView()` 和 `setSubtitlesView()`，再 `attachViews(layoutListener)`。LibVLC 此时只有在两个实际 Surface 都注册后才进入 READY。保留 android-display 输出、画面尺寸和字幕层，TextureView 仍使用单 Surface/GLES；不改 LibVLC 版本、解码选项、网络或 M3U 加载逻辑。
+- R8 ARMv7 Release 已构建，`versionCode=30001`，已核验 Android 6 需要的 v1 签名。当前构建密钥与 3.0.0-vlc 不同，调试没有通过 ADB 覆盖、卸载或清除旧版的配置；使用独立应用 ID `com.cabletv.player.vlctest` 的同代码 Release 在电视上验证。
+- 使用本地生成的 M3U 与无声测试片段重复冷启动、切换片源和 Home → 返回，未再触发该崩溃，日志有 720p H.264 及 3840×2160 HEVC 的视频布局、选中的视频轨和 `voutCount=1`；回退到 TextureView 也能启动 GLES 输出。
+- 最终重启了已经配置了 M3U 的并存测试版：日志显示 3840×2160 布局、Amlogic HEVC 硬解进入 Executing，且选中了音轨，进程保持运行。日志不能替代实际观感，长时间播放、音画同步及原 Android 9 盒子的 4K、切台、画面比例仍需回归。

@@ -27,13 +27,12 @@ public class SurfaceRenderView extends FrameLayout implements IRenderView {
 
     @Nullable
     private AbstractPlayer mMediaPlayer;
+    private boolean mPlayerManagesSurfaces;
 
     private final SurfaceHolder.Callback mVideoSurfaceCallback = new SurfaceHolder.Callback() {
         @Override
         public void surfaceCreated(SurfaceHolder holder) {
-            if (mMediaPlayer != null) {
-                mMediaPlayer.setDisplay(holder);
-            }
+            bindSurfaces();
             dispatchVideoWindowSize(holder.getSurfaceFrame().width(), holder.getSurfaceFrame().height());
         }
 
@@ -44,7 +43,7 @@ public class SurfaceRenderView extends FrameLayout implements IRenderView {
 
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
-            if (mMediaPlayer != null) {
+            if (mMediaPlayer != null && !mPlayerManagesSurfaces) {
                 mMediaPlayer.setDisplay(null);
             }
         }
@@ -53,8 +52,8 @@ public class SurfaceRenderView extends FrameLayout implements IRenderView {
     private final SurfaceHolder.Callback mSubtitleSurfaceCallback = new SurfaceHolder.Callback() {
         @Override
         public void surfaceCreated(SurfaceHolder holder) {
-            if (mMediaPlayer != null) {
-                mMediaPlayer.setSubtitleDisplay(holder);
+            if (mPlayerManagesSurfaces) {
+                bindSurfaces();
             }
         }
 
@@ -65,9 +64,7 @@ public class SurfaceRenderView extends FrameLayout implements IRenderView {
 
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
-            if (mMediaPlayer != null) {
-                mMediaPlayer.setSubtitleDisplay(null);
-            }
+            // LibVLC detaches the pair via its own SurfaceHolder callbacks.
         }
     };
 
@@ -90,28 +87,26 @@ public class SurfaceRenderView extends FrameLayout implements IRenderView {
     public void attachToPlayer(@NonNull AbstractPlayer player) {
         mMediaPlayer = player;
         dispatchVideoWindowSize(getWidth(), getHeight());
-        SurfaceHolder videoHolder = mVideoSurfaceView.getHolder();
-        if (videoHolder.getSurface() != null && videoHolder.getSurface().isValid()) {
-            player.setDisplay(videoHolder);
-        }
-        SurfaceHolder subtitleHolder = mSubtitleSurfaceView.getHolder();
-        if (subtitleHolder.getSurface() != null && subtitleHolder.getSurface().isValid()) {
-            player.setSubtitleDisplay(subtitleHolder);
-        }
+        bindSurfaces();
     }
 
     @Override
     public void onResume() {
+        bindSurfaces();
+    }
+
+    private void bindSurfaces() {
         if (mMediaPlayer == null) {
+            return;
+        }
+        // Rebind after either Surface is recreated. The adapter skips an already attached pair.
+        mPlayerManagesSurfaces = mMediaPlayer.setSurfaceViews(mVideoSurfaceView, mSubtitleSurfaceView);
+        if (mPlayerManagesSurfaces) {
             return;
         }
         SurfaceHolder videoHolder = mVideoSurfaceView.getHolder();
         if (videoHolder.getSurface() != null && videoHolder.getSurface().isValid()) {
             mMediaPlayer.setDisplay(videoHolder);
-        }
-        SurfaceHolder subtitleHolder = mSubtitleSurfaceView.getHolder();
-        if (subtitleHolder.getSurface() != null && subtitleHolder.getSurface().isValid()) {
-            mMediaPlayer.setSubtitleDisplay(subtitleHolder);
         }
     }
 
@@ -154,9 +149,13 @@ public class SurfaceRenderView extends FrameLayout implements IRenderView {
         mVideoSurfaceView.getHolder().removeCallback(mVideoSurfaceCallback);
         mSubtitleSurfaceView.getHolder().removeCallback(mSubtitleSurfaceCallback);
         if (mMediaPlayer != null) {
-            mMediaPlayer.setDisplay(null);
-            mMediaPlayer.setSubtitleDisplay(null);
+            if (mPlayerManagesSurfaces) {
+                mMediaPlayer.setSurfaceViews(null, null);
+            } else {
+                mMediaPlayer.setDisplay(null);
+            }
             mMediaPlayer = null;
+            mPlayerManagesSurfaces = false;
         }
     }
 

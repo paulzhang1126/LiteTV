@@ -3,6 +3,7 @@ package xyz.doikki.videoplayer.player;
 import android.content.res.AssetFileDescriptor;
 import android.view.Surface;
 import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 
 import java.util.Map;
 
@@ -133,8 +134,13 @@ public abstract class AbstractPlayer {
      */
     public abstract void setDisplay(SurfaceHolder holder);
 
-    /** Optional transparent surface used by players that render subtitles separately. */
-    public void setSubtitleDisplay(SurfaceHolder holder) {
+    /**
+     * Binds the video and transparent subtitle views as a pair; pass two nulls to unbind.
+     * Returns true if the player manages the views' Surface lifecycle, or false if the
+     * renderer should keep using {@link #setDisplay(SurfaceHolder)} for video only.
+     */
+    public boolean setSurfaceViews(SurfaceView videoView, SurfaceView subtitleView) {
+        return false;
     }
 
     /**

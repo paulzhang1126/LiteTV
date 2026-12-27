@@ -11,9 +11,9 @@ android {
         minSdk 21
         targetSdk 34
         versionCode project.properties.containsKey('APP_VERSION_CODE') ?
-                        Integer.parseInt(project.properties['APP_VERSION_CODE']) : 30000
+                        Integer.parseInt(project.properties['APP_VERSION_CODE']) : 30001
         versionName project.properties.containsKey('APP_VERSION_NAME') ?
-                        project.properties['APP_VERSION_NAME'] : '3.0.0-vlc'
+                        project.properties['APP_VERSION_NAME'] : '3.0.1-vlc'
     }
 
     signingConfigs {

@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.util.Log;
 import android.view.Surface;
 import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 
 import org.videolan.libvlc.LibVLC;
 import org.videolan.libvlc.Media;
@@ -37,10 +38,8 @@ public final class VlcMediaPlayer extends AbstractPlayer
     private Map<String, String> mPendingHeaders;
     private Surface mBoundSurface;
     private SurfaceHolder mBoundHolder;
-    private Surface mSubtitleSurface;
-    private SurfaceHolder mSubtitleHolder;
-    private boolean mViewsAttached;
-    private boolean mAndroidDisplayAttached;
+    private SurfaceView mVideoView;
+    private SurfaceView mSubtitleView;
     private boolean mPlayRequested;
     private boolean mPaused;
     private boolean mPrepared;
@@ -71,9 +70,7 @@ public final class VlcMediaPlayer extends AbstractPlayer
         mMediaPlayer = new MediaPlayer(mLibVLC);
         mMediaPlayer.setEventListener(this);
         applyVolume();
-        if (mBoundSurface != null && mBoundSurface.isValid()) {
-            attachSurface(mBoundSurface, mBoundHolder);
-        }
+        attachVout();
     }
 
     @Override
@@ -228,10 +225,8 @@ public final class VlcMediaPlayer extends AbstractPlayer
 
         mBoundSurface = null;
         mBoundHolder = null;
-        mSubtitleSurface = null;
-        mSubtitleHolder = null;
-        mViewsAttached = false;
-        mAndroidDisplayAttached = false;
+        mVideoView = null;
+        mSubtitleView = null;
         mPendingAsset = null;
         mPendingPath = null;
         mPendingHeaders = null;
@@ -263,47 +258,34 @@ public final class VlcMediaPlayer extends AbstractPlayer
 
     @Override
     public void setSurface(Surface surface) {
-        if (surface == null || !surface.isValid()) {
-            mBoundSurface = null;
-            mBoundHolder = null;
-            detachVout();
-            return;
-        }
-        attachSurface(surface, null);
+        bindSurface(surface, null);
     }
 
     @Override
     public void setDisplay(SurfaceHolder holder) {
         if (holder == null || holder.getSurface() == null || !holder.getSurface().isValid()) {
-            mBoundSurface = null;
-            mBoundHolder = null;
-            detachVout();
+            bindSurface(null, null);
             return;
         }
         android.graphics.Rect frame = holder.getSurfaceFrame();
         setVideoWindowSize(frame.width(), frame.height());
-        attachSurface(holder.getSurface(), holder);
+        bindSurface(holder.getSurface(), holder);
     }
 
     @Override
-    public void setSubtitleDisplay(SurfaceHolder holder) {
-        if (holder == null || holder.getSurface() == null || !holder.getSurface().isValid()) {
-            mSubtitleSurface = null;
-            mSubtitleHolder = null;
-            if (mAndroidDisplayAttached) {
-                detachVout();
-            }
-            return;
+    public boolean setSurfaceViews(SurfaceView videoView, SurfaceView subtitleView) {
+        if (mReleased) {
+            return true;
         }
-        boolean changed = mSubtitleSurface != holder.getSurface() || mSubtitleHolder != holder;
-        if (changed) {
+        if (videoView != mVideoView || subtitleView != mSubtitleView || mBoundSurface != null) {
             detachVout();
+            mBoundSurface = null;
+            mBoundHolder = null;
+            mVideoView = videoView;
+            mSubtitleView = subtitleView;
         }
-        mSubtitleSurface = holder.getSurface();
-        mSubtitleHolder = holder;
-        if (mBoundSurface != null && mBoundSurface.isValid()) {
-            attachSurface(mBoundSurface, mBoundHolder);
-        }
+        attachVout();
+        return true;
     }
 
     @Override
@@ -421,67 +403,63 @@ public final class VlcMediaPlayer extends AbstractPlayer
         }
     }
 
-    private void attachSurface(Surface surface, SurfaceHolder holder) {
-        if (surface == null || !surface.isValid()) {
+    private void bindSurface(Surface surface, SurfaceHolder holder) {
+        if (mReleased) {
             return;
         }
-        boolean sameVideoSurface = surface == mBoundSurface && holder == mBoundHolder;
-        mBoundSurface = surface;
-        mBoundHolder = holder;
-        boolean useAndroidDisplay = holder != null
-                && mSubtitleSurface != null && mSubtitleSurface.isValid()
-                && mSubtitleHolder != null;
-        // LibVLC's android-display path requires both video and subtitle surfaces. Wait until both
-        // SurfaceViews are ready instead of attaching a partial output and leaving a stale vout.
-        if (holder != null && !useAndroidDisplay) {
-            Log.i(TAG, "Waiting for the transparent subtitle Surface before attaching video output");
-            return;
+        if (surface != null && !surface.isValid()) {
+            surface = null;
+            holder = null;
         }
-        if (mMediaPlayer == null || mReleased) {
+        if (surface != mBoundSurface || holder != mBoundHolder || mVideoView != null) {
+            detachVout();
             mBoundSurface = surface;
             mBoundHolder = holder;
-            return;
+            mVideoView = null;
+            mSubtitleView = null;
         }
+        attachVout();
+    }
 
-        IVLCVout vout = mMediaPlayer.getVLCVout();
-        if (mViewsAttached && vout.areViewsAttached() && sameVideoSurface
-                && useAndroidDisplay == mAndroidDisplayAttached) {
+    private void attachVout() {
+        if (mMediaPlayer == null || mReleased) {
             return;
         }
-        detachVout();
-        mBoundSurface = surface;
-        mBoundHolder = holder;
-        vout.setVideoSurface(surface, holder);
+        IVLCVout vout = mMediaPlayer.getVLCVout();
+        if (vout.areViewsAttached()) {
+            return;
+        }
+        boolean useAndroidDisplay = mVideoView != null && mSubtitleView != null;
         if (useAndroidDisplay) {
-            vout.setSubtitlesSurface(mSubtitleSurface, mSubtitleHolder);
+            // With two raw Surfaces, LibVLC 3.7.8 can mark AWindow READY during the first
+            // attachment and throw on the second. The view API waits for both Surfaces.
+            vout.setVideoView(mVideoView);
+            vout.setSubtitlesView(mSubtitleView);
             vout.attachViews(this);
-        } else {
+        } else if (mBoundSurface != null && mBoundSurface.isValid()) {
             // TextureView fallback has no companion subtitle Surface; LibVLC uses GLES for it.
+            vout.setVideoSurface(mBoundSurface, mBoundHolder);
             vout.attachViews();
+        } else {
+            return;
         }
         if (mVideoWindowWidth > 0 && mVideoWindowHeight > 0) {
             vout.setWindowSize(mVideoWindowWidth, mVideoWindowHeight);
         }
         mMediaPlayer.setAspectRatio(null);
         mMediaPlayer.setScale(0f);
-        mMediaPlayer.setVideoTrackEnabled(true);
-        mViewsAttached = true;
-        mAndroidDisplayAttached = useAndroidDisplay;
-        Log.i(TAG, "Attached LibVLC " + (useAndroidDisplay ? "android-display" : "GLES")
-                + " videoSurface=" + surface
-                + " subtitleSurface=" + (useAndroidDisplay ? mSubtitleSurface : null)
+        // LibVLC resumes the video track only when its AWindow reports the surfaces ready.
+        Log.i(TAG, "Bound LibVLC " + (useAndroidDisplay ? "android-display video/subtitle views"
+                : "GLES surface")
                 + " window=" + mVideoWindowWidth + "x" + mVideoWindowHeight);
     }
 
     private void detachVout() {
-        mViewsAttached = false;
-        mAndroidDisplayAttached = false;
         if (mMediaPlayer == null || mReleased) {
             return;
         }
         IVLCVout vout = mMediaPlayer.getVLCVout();
         if (vout.areViewsAttached()) {
-            mMediaPlayer.setVideoTrackEnabled(false);
             vout.detachViews();
         }
     }
